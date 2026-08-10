@@ -593,6 +593,35 @@ function addLabel(x, y, text, bg){
   markerLayer.appendChild(lbl);
 }
 
+/* ===================== 라벨 겹침 방지 배치 ===================== */
+// items: [{x, y, text, bg}] where (x,y) is the anchor point (dot center) the label sits above.
+function placeLabelsNoOverlap(items){
+  const measureCtx = document.createElement('canvas').getContext('2d');
+  measureCtx.font = '800 19px Arial, sans-serif';
+  const GAP = 6;      // 라벨 사이 최소 간격(px)
+  const LABEL_H = 30; // 라벨 한 줄의 대략적인 높이(px)
+
+  const placed = items.map(it=>({
+    ...it,
+    w: measureCtx.measureText(it.text).width + 18,
+    labelY: it.y - 14 // 기본 위치: 점 바로 위
+  }));
+
+  // x가 가까운 라벨끼리 y축으로 밀어내어 겹치지 않게 함
+  placed.sort((a,b)=> a.x - b.x || a.labelY - b.labelY);
+  for(let i=0;i<placed.length;i++){
+    for(let j=0;j<i;j++){
+      const a = placed[j], b = placed[i];
+      const overlapX = Math.abs(a.x - b.x) < (a.w + b.w)/2;
+      const overlapY = Math.abs(a.labelY - b.labelY) < (LABEL_H - GAP);
+      if(overlapX && overlapY){
+        b.labelY = Math.min(a.labelY, b.labelY) - LABEL_H;
+      }
+    }
+  }
+  placed.forEach(it=> addLabel(it.x, it.labelY, it.text, it.bg));
+}
+
 /* ===================== HN 자동 생성 ===================== */
 // HN = 날짜(YYYYMMDD) + 시(HH, 분 없음) + 아이 이름
 function generateHN(){
@@ -684,13 +713,15 @@ function plot(){
 
   renderSVGOverlay(lines, dots, polylines);
 
+  const labelRequests = [];
   if(hasCurrent){
-    addLabel(curX, curY - 14, `${age.toFixed(1)}세 / ${child}cm`, '#dc2626');
-    addLabel(curveEndX, curveEndY - 14, `${curveLabel} 곡선 예상 ${curveEnd19.toFixed(1)}cm`, '#16a34a');
+    labelRequests.push({x:curX, y:curY, text:`Age ${age.toFixed(1)}y / ${child}cm`, bg:'#dc2626'});
+    labelRequests.push({x:curveEndX, y:curveEndY, text:`${curveLabel} curve: predicted ${curveEnd19.toFixed(1)}cm`, bg:'#16a34a'});
   }
   if(hasMph){
-    addLabel(mphX, mphY - 14, `유전목표키(MPH) ${mph.toFixed(1)}cm`, '#2563eb');
+    labelRequests.push({x:mphX, y:mphY, text:`Genetic Target (MPH) ${mph.toFixed(1)}cm`, bg:'#2563eb'});
   }
+  if(labelRequests.length) placeLabelsNoOverlap(labelRequests);
 
   if(!hasCurrent && (!isNaN(age) || !isNaN(child))){
     alert('나이 또는 키 값이 차트 범위를 벗어났습니다.\n나이: 2~19세, 키: ' + c.MIN_H + '~' + c.MAX_H + 'cm 범위 내에서 입력해 주세요.');
