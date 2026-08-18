@@ -601,6 +601,9 @@ function placeLabelsNoOverlap(items){
   const GAP = 6;      // 라벨 사이 최소 간격(px)
   const LABEL_H = 30; // 라벨 한 줄의 대략적인 높이(px)
 
+  const CHART_W = 1241; // chartWrap 고정 너비 (px). 라벨이 이 범위를 벗어나면 PNG/PDF 저장 시 잘려서 저장됨
+  const EDGE_PAD = 4;   // 캔버스 가장자리에서 라벨을 살짝 띄우는 여백
+
   const placed = items.map(it=>({
     ...it,
     w: measureCtx.measureText(it.text).width + 18,
@@ -619,7 +622,14 @@ function placeLabelsNoOverlap(items){
       }
     }
   }
-  placed.forEach(it=> addLabel(it.x, it.labelY, it.text, it.bg));
+  // 라벨이 차트 오른쪽/왼쪽 끝을 넘어가지 않도록 라벨의 중심 x를 보정
+  // (라벨은 CSS에서 translate(-50%, -100%)로 x를 기준 중앙 정렬되므로,
+  //  기준점(dot)이 가장자리에 가까우면 텍스트 절반이 캔버스 밖으로 나가 잘릴 수 있음)
+  placed.forEach(it=>{
+    const half = it.w / 2;
+    it.labelX = Math.max(half + EDGE_PAD, Math.min(CHART_W - half - EDGE_PAD, it.x));
+  });
+  placed.forEach(it=> addLabel(it.labelX, it.labelY, it.text, it.bg));
 }
 
 /* ===================== HN 자동 생성 ===================== */
